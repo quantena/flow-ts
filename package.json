@@ -1,0 +1,38 @@
+{
+  "name": "@quantena/flow",
+  "version": "0.5.0",
+  "description": "TypeScript SDK for flow: API types, EIP-712 signing and a client",
+  "license": "Apache-2.0",
+  "repository": "github:quantena/flow-ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepare": "npm run build",
+    "vectors": "node -e \"fetch(`https://raw.githubusercontent.com/quantena/flow-go/${process.argv[1]}/sign/testdata/vectors.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('test/vectors.json',t))\""
+  },
+  "peerDependencies": {
+    "viem": "^2.30.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "viem": "2.57.17",
+    "vitest": "4.1.12"
+  }
+}

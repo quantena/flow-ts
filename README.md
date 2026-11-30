@@ -1,2 +1,44 @@
 # flow-ts
-TypeScript SDK for flow
+
+TypeScript SDK for flow: the API's types, EIP-712 signing of the trader's
+commands, a client of the trading service and the monitor, and the
+monitor's streams. It mirrors [flow-go](https://github.com/quantena/flow-go).
+
+```sh
+npm install @quantena/flow viem
+```
+
+## Units
+
+Prices are ticks of 0.001 USD, 1 to 999, the YES price. Quantities are
+whole contracts; a winning contract pays 1 USD. Cash is in µUSD. A buy is
+long YES, a sell short YES (long NO). A market's id is its asset's code
+times 2^40 plus its start in Unix seconds (`marketId`).
+
+## Use
+
+```ts
+import { Client, Side, TIF, walletSigner } from '@quantena/flow'
+
+const c = new Client({ trading, monitor, signer: walletSigner(walletClient) })
+
+const placed = await c.place({ market, side: Side.Buy, price: 480, qty: 10, tif: TIF.IOC, maxCost: 5_000_000 })
+
+for await (const e of c.ticker({ signal })) {
+  if (e.type === 'touch') console.log(e.market, e.bid, e.ask)
+}
+
+const feed = c.feed({ signal })
+feed.subscribe({ channel: 'account', address: c.address! })
+for await (const m of feed) console.log(m.type)
+```
+
+A viem local account (`privateKeyToAccount`) is a signer too. `preview`
+estimates an order's fills, cost and fee from a book; `equity` values an
+account at given prices.
+
+## Test vectors
+
+`test/vectors.json` is flow-go's `sign/testdata/vectors.json`; the tests
+reproduce its hashes and signatures. When a signed type changes, update
+both: `npm run vectors -- <flow-go tag>`.
