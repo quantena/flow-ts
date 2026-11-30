@@ -33,6 +33,10 @@ feed.subscribe({ channel: 'account', address: c.address! })
 for await (const m of feed) console.log(m.type)
 ```
 
+`deposit(client, walletClient, publicClient, amount, { onStep, signal })`
+reports each step (approve, approving, deposit, depositing, mined) for
+progress; `client.info({ refresh: true })` fetches the info again.
+
 A viem local account (`privateKeyToAccount`) is a signer too. `preview`
 estimates an order's fills, cost and fee from a book; `equity` values an
 account at given prices.

@@ -57,6 +57,12 @@ export interface OrderInput {
   maxCost?: Micros
 }
 
+export interface InfoOptions {
+  /** fetch it again rather than use the one fetched before */
+  refresh?: boolean
+  signal?: AbortSignal
+}
+
 /** A request a service refused or failed. */
 export class APIError extends Error {
   constructor(
@@ -89,12 +95,20 @@ export class Client {
     return this.#cfg.signer?.address
   }
 
-  /** The trading service's chain, vault, fees and assets; fetched once. */
-  info(signal?: AbortSignal): Promise<Info> {
-    this.#info ??= this.#call<Info>('GET', this.#cfg.trading, '/info', undefined, signal).catch((e: unknown) => {
-      this.#info = undefined
-      throw e
-    })
+  /**
+   * The trading service's chain, vault, fees and assets; fetched once, or
+   * again with refresh, such as after a command was refused for a stale
+   * fee. It takes the options or, as other calls, just a signal.
+   */
+  info(opts: InfoOptions | AbortSignal = {}): Promise<Info> {
+    const { refresh, signal } = opts instanceof AbortSignal ? { refresh: false, signal: opts } : opts
+    if (refresh || !this.#info) {
+      const p = this.#call<Info>('GET', this.#cfg.trading, '/info', undefined, signal)
+      this.#info = p
+      p.catch(() => {
+        if (this.#info === p) this.#info = undefined
+      })
+    }
     return this.#info
   }
 

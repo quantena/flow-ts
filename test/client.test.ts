@@ -104,6 +104,16 @@ describe('client', () => {
     expect(errors).toEqual([])
   })
 
+  it('refreshes info on request', async () => {
+    const c = new Client({ trading: url })
+    const before = infos
+    await c.info()
+    await c.info()
+    expect(infos).toBe(before + 1)
+    await c.info({ refresh: true })
+    expect(infos).toBe(before + 2)
+  })
+
   it('refuses commands without a signer', async () => {
     const c = new Client({ trading: url, monitor: url })
     await expect(c.place({ market, side: Side.Buy, price: 1, qty: 1, tif: TIF.GTC })).rejects.toBeInstanceOf(NoSignerError)
