@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { createWalletClient, custom } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
-import type { Hex } from 'viem'
+import { createWalletClient, custom, hashTypedData } from 'viem'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
+import type { EIP1193Provider, Hex } from 'viem'
 import { describe, expect, it } from 'vitest'
 import {
   cancelAllTypedData,
   cancelTypedData,
+  eip1193Signer,
   hash,
   orderTypedData,
   withdrawTypedData,
@@ -14,6 +15,8 @@ import {
   type Signer,
   type TypedData,
   type Withdraw,
+  typedDataJson,
+  UnsupportedSignatureError,
   walletSigner,
 } from '../src/index.js'
 
@@ -39,7 +42,24 @@ const signer: Signer = account // a viem local account is a signer
 async function check(data: TypedData, v: V<unknown>) {
   expect(hash(data)).toBe(v.hash)
   expect(await signer.signTypedData(data)).toBe(v.signature)
+  // the JSON-RPC payload a wallet signs
+  const json = typedDataJson(data)
+  expect(json).not.toMatch(/\d+n\b/)
+  expect(hashTypedData(JSON.parse(json))).toBe(v.hash)
+  expect(await rpcSigner.signTypedData(data)).toBe(v.signature)
 }
+
+// a wallet over JSON-RPC that signs the payload with key
+function wallet(key: Hex, calls: unknown[][] = []): EIP1193Provider {
+  const signer = privateKeyToAccount(key)
+  return {
+    request: async ({ method, params }: { method: string; params: unknown[] }) => {
+      calls.push([method, ...params])
+      return signer.signTypedData(JSON.parse(params[1] as string))
+    },
+  } as unknown as EIP1193Provider
+}
+const rpcSigner = eip1193Signer(wallet(vectors.key), account.address)
 
 describe('vectors', () => {
   it('has the key of its address', () => {
@@ -71,6 +91,42 @@ describe('wallet signer', () => {
     const s = walletSigner(wc)
     expect(s.address).toBe(account.address)
     expect(await s.signTypedData(data)).toBe(v.signature)
+  })
+})
+
+describe('eip-1193 signer', () => {
+  const v = vectors.orders[1]!
+  const data = orderTypedData(vectors.chainId, { ...v.message, maxCost: v.message.maxCost ?? 0 })
+
+  it('requests eth_signTypedData_v4 for its address', async () => {
+    const calls: unknown[][] = []
+    const s = eip1193Signer(wallet(vectors.key, calls), account.address)
+    expect(await s.signTypedData(data)).toBe(v.signature)
+    expect(calls).toEqual([['eth_signTypedData_v4', account.address, typedDataJson(data)]])
+    const payload = JSON.parse(typedDataJson(data))
+    expect(payload.types.EIP712Domain).toEqual([
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+    ])
+    expect(payload.message.salt).toBe(BigInt(v.message.salt).toString())
+  })
+
+  it('rejects a signature that does not recover to its address', async () => {
+    const s = eip1193Signer(wallet(generatePrivateKey()), account.address)
+    await expect(s.signTypedData(data)).rejects.toBeInstanceOf(UnsupportedSignatureError)
+    const unchecked = eip1193Signer(wallet(generatePrivateKey()), account.address, { verify: false })
+    expect(await unchecked.signTypedData(data)).not.toBe(v.signature)
+  })
+
+  it('checks only its first signature', async () => {
+    let n = 0
+    const right = wallet(vectors.key)
+    const wrong = wallet(generatePrivateKey())
+    const p = { request: (a: never) => (n++ === 0 ? right : wrong).request(a) } as EIP1193Provider
+    const s = eip1193Signer(p, account.address)
+    expect(await s.signTypedData(data)).toBe(v.signature)
+    expect(await s.signTypedData(data)).not.toBe(v.signature)
   })
 })
 

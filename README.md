@@ -37,6 +37,13 @@ for await (const m of feed) console.log(m.type)
 reports each step (approve, approving, deposit, depositing, mined) for
 progress; `client.info({ refresh: true })` fetches the info again.
 
+A wallet that signs over JSON-RPC (an EIP-1193 provider, such as Privy's
+embedded wallet, WalletConnect or an injected wallet) signs through
+`eip1193Signer(provider, address)`: it sends `typedDataJson(data)` with
+`eth_signTypedData_v4` and checks that the first signature recovers to
+`address`, throwing `UnsupportedSignatureError` for a smart account's;
+flow accepts only ECDSA signatures of the trader's key.
+
 A viem local account (`privateKeyToAccount`) is a signer too. `preview`
 estimates an order's fills, cost and fee from a book; `equity` values an
 account at given prices.

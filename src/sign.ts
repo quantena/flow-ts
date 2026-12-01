@@ -9,7 +9,10 @@
 
 import {
   hashTypedData,
+  isAddressEqual,
+  recoverTypedDataAddress,
   type Account,
+  type EIP1193Provider,
   type Address,
   type Chain,
   type Hex,
@@ -123,6 +126,76 @@ export function walletSigner(wc: WalletClient<Transport, Chain | undefined, Acco
     signTypedData: (data) => wc.signTypedData({ ...data, account: wc.account }),
   }
 }
+
+/**
+ * Thrown by an eip1193Signer whose wallet returned a signature that does
+ * not recover to its address, as a smart account's (ERC-1271, ERC-6492)
+ * does: flow accepts only the ECDSA signature of the trader's key.
+ */
+export class UnsupportedSignatureError extends Error {
+  constructor(
+    readonly address: Address,
+    readonly recovered: Address,
+  ) {
+    super(`signature of ${address} recovers to ${recovered}: not an ECDSA signature of its key`)
+    this.name = 'UnsupportedSignatureError'
+  }
+}
+
+/**
+ * A signer of a wallet that signs over JSON-RPC (an EIP-1193 provider:
+ * Privy's embedded wallet, WalletConnect, an injected wallet), with
+ * eth_signTypedData_v4 for address. Unless verify is false, its first
+ * signature is checked to recover to address, else UnsupportedSignatureError
+ * is thrown; later signatures are trusted.
+ */
+export function eip1193Signer(
+  provider: EIP1193Provider,
+  address: Address,
+  opts: { verify?: boolean } = {},
+): Signer {
+  let verified = opts.verify === false
+  return {
+    address,
+    async signTypedData(data) {
+      const signature = (await provider.request({
+        method: 'eth_signTypedData_v4',
+        params: [address, typedDataJson(data)],
+      })) as Hex
+      if (!verified) {
+        const recovered = await recoverTypedDataAddress({ ...data, signature })
+        if (!isAddressEqual(recovered, address)) throw new UnsupportedSignatureError(address, recovered)
+        verified = true
+      }
+      return signature
+    },
+  }
+}
+
+/**
+ * The eth_signTypedData_v4 payload of data: JSON with the EIP712Domain type
+ * added and integers as decimal strings, as JSON has no bigint.
+ */
+export function typedDataJson(data: TypedData): string {
+  const fields = domainFields.filter((f) => data.domain[f.name] !== undefined)
+  return JSON.stringify(
+    {
+      types: { EIP712Domain: fields, ...data.types },
+      primaryType: data.primaryType,
+      domain: data.domain,
+      message: data.message,
+    },
+    (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v),
+  )
+}
+
+const domainFields = [
+  { name: 'name', type: 'string' },
+  { name: 'version', type: 'string' },
+  { name: 'chainId', type: 'uint256' },
+  { name: 'verifyingContract', type: 'address' },
+  { name: 'salt', type: 'bytes32' },
+] as const
 
 /** The signing domain of chain chainId. */
 export function domain(chainId: number): TypedDataDomain {
