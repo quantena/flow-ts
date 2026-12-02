@@ -1,6 +1,6 @@
 {
   "name": "@quantena/flow",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "TypeScript SDK for flow: API types, EIP-712 signing and a client",
   "license": "Apache-2.0",
   "repository": "github:quantena/flow-ts",

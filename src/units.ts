@@ -10,10 +10,16 @@ export type Tick = number
 export type Qty = number
 /** An amount of USD in units of 10^-6. */
 export type Micros = number
-/** A market's id: its asset's code above its start, Unix seconds, in the low 40 bits. */
+/**
+ * A market's id: its asset's code above its window's offset, in the low 32
+ * bits. The offset is the window's start: Unix seconds for a price asset,
+ * the game second for a score asset.
+ */
 export type MarketId = number
-/** The code of an asset markets are listed on; Info lists them with their names. */
+/** The code of an asset markets are listed on; Info lists them with their names and kinds. */
 export type Asset = number
+/** What an asset's markets are on: its price, or a game's scores. */
+export type Kind = 'price' | 'score'
 
 export const MIN_TICK: Tick = 1
 export const MAX_TICK: Tick = 999
@@ -43,24 +49,28 @@ export function opposite(s: Side): Side {
   return s === Side.Buy ? Side.Sell : Side.Buy
 }
 
-const START = 2 ** 40
+const OFFSET = 2 ** 32
 
-/** The id of asset a's market starting at start, Unix seconds. */
-export function marketId(a: Asset, start: number): MarketId {
-  if (!Number.isInteger(a) || a < 0 || a > 255 || !Number.isInteger(start) || start < 0 || start >= START) {
-    throw new RangeError(`market of asset ${a} at ${start}: out of range`)
+/**
+ * The id of asset a's market at offset: its window's start, Unix seconds
+ * for a price asset, the game second for a score asset. Ids must be exact
+ * numbers, so codes stop at 2^21 − 1.
+ */
+export function marketId(a: Asset, offset: number): MarketId {
+  if (!Number.isInteger(a) || a < 0 || !Number.isInteger(offset) || offset < 0 || offset >= OFFSET || !Number.isSafeInteger(a * OFFSET + offset)) {
+    throw new RangeError(`market of asset ${a} at ${offset}: out of range`)
   }
-  return a * START + start
+  return a * OFFSET + offset
 }
 
 /** The asset of market id. */
 export function marketAsset(id: MarketId): Asset {
-  return Math.floor(id / START)
+  return Math.floor(id / OFFSET)
 }
 
-/** The start of market id, Unix seconds. */
-export function marketStart(id: MarketId): number {
-  return id % START
+/** The offset of market id: its window's start, Unix seconds or game seconds by its asset's kind. */
+export function marketOffset(id: MarketId): number {
+  return id % OFFSET
 }
 
 /** Parses a price in USD, such as "0.48", to ticks. */

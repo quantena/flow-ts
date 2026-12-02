@@ -7,7 +7,7 @@ import {
   formatUsd,
   marketAsset,
   marketId,
-  marketStart,
+  marketOffset,
   mid,
   parsePrice,
   parseUsd,
@@ -23,10 +23,13 @@ import {
 describe('units', () => {
   it('makes market ids', () => {
     const id = marketId(2, 1_800_000_000)
-    expect(id).toBe(2 * 2 ** 40 + 1_800_000_000)
+    expect(id).toBe(10389934592) // as flow-go's tests: ETH at 1800000000
     expect(marketAsset(id)).toBe(2)
-    expect(marketStart(id)).toBe(1_800_000_000)
-    expect(() => marketId(1, 2 ** 40)).toThrow(RangeError)
+    expect(marketOffset(id)).toBe(1_800_000_000)
+    expect(marketOffset(marketId(3, 3300))).toBe(3300) // a score window
+    expect(() => marketId(1, 2 ** 32)).toThrow(RangeError)
+    expect(() => marketId(2 ** 21, 0)).toThrow(RangeError) // not exact
+    expect(marketAsset(marketId(2 ** 21 - 1, 2 ** 32 - 1))).toBe(2 ** 21 - 1)
   })
   it('parses and formats', () => {
     expect(parsePrice('0.48')).toBe(480)

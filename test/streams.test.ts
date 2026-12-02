@@ -25,14 +25,14 @@ describe('ticker', () => {
     const got = await all(
       events(
         stream([
-          ': stream\n\nevent: price\ndata: {"asset":"btc","price":"97000.12","time":"t"}\n',
+          ': stream\n\nevent: price\ndata: {"asset":"BTC","price":"97000.12","time":"t"}\n',
           '\nevent: other\ndata: {}\n\nevent: touch\r',
           '\ndata: {"market":5,"bid":480,"ask":null,"time":"t"}\r\n\r\n',
         ]),
       ),
     )
     expect(got).toEqual<TickerEvent[]>([
-      { type: 'price', asset: 'btc', price: '97000.12', time: 't' },
+      { type: 'price', asset: 'BTC', price: '97000.12', time: 't' },
       { type: 'touch', market: 5, bid: 480, ask: null, time: 't' },
     ])
   })
@@ -44,7 +44,7 @@ describe('ticker', () => {
       const fetch = (async () => {
         calls++
         if (calls === 2) return new Response('down', { status: 503 })
-        return new Response(stream([`event: price\ndata: {"asset":"btc","price":"${calls}","time":"t"}\n\n`]))
+        return new Response(stream([`event: price\ndata: {"asset":"BTC","price":"${calls}","time":"t"}\n\n`]))
       }) as typeof globalThis.fetch
       const statuses: Status[] = []
       const ac = new AbortController()

@@ -2,7 +2,7 @@
 // are RFC 3339 strings; addresses and hashes 0x-prefixed hex.
 
 import type { Address, Hex } from 'viem'
-import type { Asset, MarketId, Micros, Qty, Side, Tick } from './units.js'
+import type { Asset, Kind, MarketId, Micros, Qty, Side, Tick } from './units.js'
 
 /** The trading service's GET /info. */
 export interface Info {
@@ -15,15 +15,16 @@ export interface Info {
   withdrawalFee: Micros
   /** least a withdrawal pays out after its fee */
   minPayout: Micros
+  /** the assets registered, by code */
   assets: AssetInfo[]
-  /** a market's length */
-  slotSecs: number
 }
 
-/** An asset's code and name, such as 1 and "btc". */
+/** An asset: its code, name, such as 1 and "BTC", kind and the length of its markets' windows. */
 export interface AssetInfo {
   code: Asset
   name: string
+  kind: Kind
+  windowSecs: number
 }
 
 /** A quantity at a price: a fill or a book level. */
@@ -32,20 +33,39 @@ export interface Lot {
   qty: Qty
 }
 
-/** A market. It is open for orders until it closes; once settled, it has an outcome. */
+/**
+ * A market. It is open for orders until it closes; once settled, it has an
+ * outcome. Its window is in price or score, by its kind.
+ */
 export interface Market {
   id: MarketId
   /** its asset's name */
   asset: string
+  kind: Kind
+  open: boolean
+  /**
+   * once settled: for a price market, yes if close is above threshold; for
+   * a score market, yes if the game scored in the window
+   */
+  outcome?: 'yes' | 'no'
+  price?: PriceWindow
+  score?: ScoreWindow
+}
+
+/** A price market's window. Trading stops at its end. */
+export interface PriceWindow {
   start: string
   end: string
-  open: boolean
   /** price at start, once known */
   threshold?: string
   /** price at end, once known */
   close?: string
-  /** once settled: yes if close is above threshold, else no */
-  outcome?: 'yes' | 'no'
+}
+
+/** A score market's window, in seconds of game time: [from, to). */
+export interface ScoreWindow {
+  from: number
+  to: number
 }
 
 /** A market's book, best prices first. */
@@ -152,8 +172,10 @@ export interface WithdrawalEvent {
 export interface Payout {
   time: string
   market: MarketId
-  threshold: string
-  close: string
+  /** a price market's */
+  threshold?: string
+  /** a price market's */
+  close?: string
   outcome: 'yes' | 'no'
   /** > 0 YES, < 0 NO */
   position: Qty

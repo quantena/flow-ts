@@ -43,7 +43,7 @@ async function serve(req: IncomingMessage, res: ServerResponse) {
   const path = req.url ?? ''
   if (path === '/info') {
     infos++
-    return reply({ chainId, withdrawalFee: 10_000, assets: [{ code: 1, name: 'btc' }], slotSecs: 300 })
+    return reply({ chainId, withdrawalFee: 10_000, assets: [{ code: 1, name: 'BTC', kind: 'price', windowSecs: 300 }] })
   }
   if (path === '/orders') {
     const o = body.order as SignedOrder

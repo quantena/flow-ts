@@ -13,7 +13,11 @@ npm install @quantena/flow viem
 Prices are ticks of 0.001 USD, 1 to 999, the YES price. Quantities are
 whole contracts; a winning contract pays 1 USD. Cash is in µUSD. A buy is
 long YES, a sell short YES (long NO). A market's id is its asset's code
-times 2^40 plus its start in Unix seconds (`marketId`).
+times 2^32 plus its window's offset (`marketId`): the start in Unix seconds
+for a price asset, the game second for a score asset. `Info.assets` lists
+each asset's code, name, kind (`price` or `score`) and window length; a
+market carries its window as `price` (start, end, threshold, close) or
+`score` (from, to, in game seconds).
 
 ## Use
 
