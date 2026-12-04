@@ -33,8 +33,12 @@ export interface Lot {
   qty: Qty
 }
 
+/** A settled market's outcome. A void market paid its pot back to the positions pro rata to their cost. */
+export type Outcome = 'yes' | 'no' | 'void'
+
 /**
- * A market. It is open for orders until it closes; once settled, it has an
+ * A market. It is open for orders until it closes; while its asset is
+ * halted, it takes no orders and has none resting. Once settled, it has an
  * outcome. Its window is in price or score, by its kind.
  */
 export interface Market {
@@ -43,11 +47,14 @@ export interface Market {
   asset: string
   kind: Kind
   open: boolean
+  /** its asset is halted: placing an order fails with APIError 409 */
+  halted?: boolean
   /**
    * once settled: for a price market, yes if close is above threshold; for
-   * a score market, yes if the game scored in the window
+   * a score market, yes if the game scored in the window, void if the
+   * window could not be decided
    */
-  outcome?: 'yes' | 'no'
+  outcome?: Outcome
   price?: PriceWindow
   score?: ScoreWindow
 }
@@ -66,6 +73,8 @@ export interface PriceWindow {
 export interface ScoreWindow {
   from: number
   to: number
+  /** the oracle's result, before the market settles */
+  result?: Outcome
 }
 
 /** A market's book, best prices first. */
@@ -176,7 +185,7 @@ export interface Payout {
   threshold?: string
   /** a price market's */
   close?: string
-  outcome: 'yes' | 'no'
+  outcome: Outcome
   /** > 0 YES, < 0 NO */
   position: Qty
   /** what the position had cost */
